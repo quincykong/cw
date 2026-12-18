@@ -370,7 +370,19 @@ ime.addEventListener("keydown",e=>{
 $("check").onclick=()=>{st.bad=Object.keys(st.fill).filter(k=>!ok(k));render();
   if(!st.bad.length&&!st.done){const n=Object.keys(P.sol).length-Object.keys(st.fill).length;$("now").lastChild.textContent=n?`暫時全對，尚有 ${n} 格未填。`:"全對！"}};
 const reveal=ks=>{if(st.done)return;ks.forEach(k=>{if(!ok(k)){st.fill[k]=P.sol[k];if(!st.rev.includes(k))st.rev.push(k)}st.bad=st.bad.filter(x=>x!==k)});render();checkWin()};
-$("hint").onclick=()=>{const w=curWord(),k=!ok(sel)?sel:w.cells.find(x=>!ok(x));if(k)reveal([k])};
+// 提示一字：揭曉後游標跳到同一題下一個未答對的格子，方便繼續輸入
+$("hint").onclick=()=>{
+  if(st.done)return;
+  const w=curWord(),k=!ok(sel)?sel:w.cells.find(x=>!ok(x));
+  if(k){
+    sel=k;dir=w.d;reveal([k]);
+    const i=w.cells.indexOf(k);
+    const next=w.cells.slice(i+1).find(x=>!ok(x))||w.cells.find(x=>!ok(x));
+    if(next)sel=next;
+    render();
+  }
+  focusIme();
+};
 $("showw").onclick=()=>reveal(curWord().cells);
 $("showall").onclick=()=>reveal(Object.keys(P.sol));
 // 「難」的倒數不會因清空而重新開始
