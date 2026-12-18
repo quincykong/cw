@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-HK">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>成語填字遊戲</title>
+<meta name="claude:search" content="以香港繁體中文成語（四字至九字）砌成的填字遊戲。玩家按橫直提示，在方格內用輸入法或旁邊字庫填上成語，每個成語有五個輪流出現的提示，可選低（只有四字成語）、中（所有成語）、難（限時十分鐘）三個難度，可檢查、提示及揭曉答案，並隨時開新一局。紅底白格，像揮春一樣的中式填字謎題，又稱成語 crossword。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&family=Noto+Sans+TC:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#a8201a,#2b0a08);
+--band:light-dark(#8c1712,#1c0605);
+--paper:light-dark(#ffffff,#f4ede3);
+--cell-ink:#1a1210;
+--ink:light-dark(#fff7ef,#f6e9dc);
+--soft:light-dark(#f8d9cf,#d9b9aa);
+--gold:#f5c542;
+--gold-soft:#fbe7a3;
+--panel:light-dark(#ffffff,#3a1310);
+--panel-ink:light-dark(#1a1210,#f6e9dc);
+--head:light-dark(#a8201a,#f5c542);
+--muted:light-dark(#6f5a54,#c9ab9d);
+--bad:#d0342c;
+--line:light-dark(#ecd9d3,#5a2420);
+--kai:"LXGW WenKai TC","Noto Serif TC",serif}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 "Noto Sans TC","PingFang HK","Microsoft JhengHei",sans-serif;overflow-x:clip}
+header{background:var(--band);padding:8px 16px;display:flex;gap:4px 20px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+h1{font:700 clamp(24px,3vw,34px)/1.1 var(--kai);margin:0;letter-spacing:.06em}
+h1 small{font:400 14px/1 "Noto Sans TC",sans-serif;letter-spacing:0;color:var(--soft);margin-left:10px}
+.stat{display:flex;gap:16px;color:var(--soft);font-size:14px}
+.stat b{color:var(--ink);font:700 20px/1 var(--kai);font-variant-numeric:tabular-nums}
+main{display:grid;gap:10px;padding:10px 12px 24px;grid-template-columns:minmax(0,1fr);grid-template-areas:"now" "board" "bank" "tools" "clues"}
+.top{grid-area:now}
+.clue-now,.win{background:var(--gold);color:#2a1606;border-radius:10px;padding:8px 14px;min-height:48px;font-size:17px;line-height:1.35}
+.clue-now{display:flex;gap:12px;align-items:center}
+.clue-now b{font:700 20px/1 var(--kai);white-space:nowrap}
+.win{display:none}
+.win.show{display:block}
+.win b{font:700 20px/1.2 var(--kai);margin-right:10px}
+.wrap{grid-area:board;position:relative;container-type:size;height:min(calc(100vw - 24px),44vh);height:min(calc(100vw - 24px),44dvh);display:grid;place-items:center}
+#board{--cell:min(calc(100cqw / var(--cols)),calc(100cqh / var(--rows)),64px);display:grid;grid-template-columns:repeat(var(--cols),var(--cell));grid-auto-rows:var(--cell);user-select:none;-webkit-user-select:none;touch-action:manipulation}
+.c{position:relative;margin:1.5px;border-radius:4px}
+.c.f{background:var(--paper);color:var(--cell-ink);cursor:pointer;display:grid;place-items:center;font:700 calc(var(--cell) * .6)/1 var(--kai)}
+.c.f.w{background:var(--gold-soft)}
+.c.f.s{background:var(--gold);outline:3px solid #2a1606;outline-offset:-3px}
+.c.f.x{color:var(--bad)}
+.c.f.x::after{content:"";position:absolute;inset:auto 18% 8% 18%;height:2px;background:var(--bad)}
+.c.f.r{color:#8a5c08}
+.c i{position:absolute;top:2px;left:3px;font:600 clamp(9px,calc(var(--cell) * .22),13px)/1 "Noto Sans TC",sans-serif;color:#7d5d53}
+#ime{position:absolute;opacity:0;width:1px;height:1px;border:0;padding:0;font-size:16px;pointer-events:none}
+button{font:600 15px/1 "Noto Sans TC",sans-serif;min-height:44px;padding:0 10px;border-radius:8px;border:2px solid var(--soft);background:transparent;color:var(--ink);cursor:pointer;white-space:nowrap}
+button:hover{background:rgba(255,255,255,.12)}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+button.p{background:var(--gold);border-color:var(--gold);color:#2a1606}
+.tools{grid-area:tools;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.bank{grid-area:bank;background:var(--band);border-radius:12px;padding:8px}
+#chars{display:grid;grid-template-columns:repeat(auto-fill,minmax(38px,1fr));gap:4px}
+#chars button{padding:0;border:0;min-height:38px;background:var(--paper);color:var(--cell-ink);font:700 23px/1 var(--kai)}
+#chars button:hover{background:var(--gold-soft)}
+#chars button.u{opacity:.35}
+#chars #del{grid-column:span 2;background:transparent;border:2px solid var(--soft);color:var(--ink);font:600 15px/1 "Noto Sans TC",sans-serif}
+aside{grid-area:clues;background:var(--panel);color:var(--panel-ink);border-radius:12px;padding:4px 10px 10px}
+aside h2{font:700 21px/1.1 var(--kai);margin:10px 8px 2px;color:var(--head)}
+aside ol{list-style:none;margin:0;padding:0}
+aside li{display:flex;gap:8px;padding:7px 8px;border-radius:8px;cursor:pointer;border-bottom:1px solid var(--line);font-size:15px;line-height:1.4}
+aside li b{flex:none;width:1.5em;color:var(--muted)}
+aside li.on{background:var(--gold);color:#2a1606}
+aside li.on b{color:#2a1606}
+aside li.d{color:var(--muted);text-decoration:line-through}
+.help{display:none}
+.lv{display:flex;gap:4px;background:rgba(0,0,0,.18);border-radius:10px;padding:3px}
+.lv button{min-height:40px;border:0;padding:0 14px;color:var(--soft)}
+.lv button[aria-pressed=true]{background:var(--gold);color:#2a1606}
+.stat b.urgent{color:var(--gold)}
+@media(prefers-reduced-motion:no-preference){.stat b.urgent{animation:pulse 1s steps(2) infinite}@keyframes pulse{50%{opacity:.45}}}
+.win.over{background:var(--paper);color:var(--cell-ink)}
+@media(min-width:700px){
+html,body{height:100%}
+body{display:flex;flex-direction:column;height:100vh;height:100dvh;min-height:540px}
+main{flex:1;min-height:0;width:100%;max-width:1680px;margin:0 auto;gap:12px 16px;padding:12px 16px;
+grid-template-columns:minmax(0,1.25fr) minmax(290px,1fr);grid-template-rows:auto auto minmax(0,1fr) auto;
+grid-template-areas:"now now" "board bank" "board clues" "tools clues"}
+.wrap{height:auto;width:100%}
+aside{overflow-y:auto;overscroll-behavior:contain}
+.tools{grid-template-columns:repeat(6,minmax(0,1fr))}
+.tools button{padding:0 4px}
+}
+@media(min-width:700px) and (max-width:899px){.tools{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(min-width:1180px){
+main{grid-template-columns:minmax(0,1.5fr) 272px minmax(300px,1fr);grid-template-rows:auto minmax(0,1fr) auto;
+grid-template-areas:"now now clues" "board bank clues" "tools bank clues"}
+.bank{overflow-y:auto}
+#chars{grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:6px}
+#chars button{min-height:44px;font-size:26px}
+}
+@media(min-width:1180px) and (max-height:760px){#chars{gap:4px}#chars button{min-height:38px;font-size:23px}aside li{padding:4px 8px}}
+</style>
+</head>
+<body>
+<header>
+  <h1>成語填字<small id="no"></small></h1>
+  <div class="lv" role="group" aria-label="難度">
+    <button data-lv="0" title="只有四字成語">低</button><button data-lv="1" title="所有成語，包括長成語">中</button><button data-lv="2" title="所有成語，限時 10 分鐘">難</button>
+  </div>
+  <div class="stat"><span><span id="tl">用時</span> <b id="time">0:00</b></span><span>完成 <b id="prog">0/0</b></span></div>
+</header>
+<main>
+  <div class="top"><div class="clue-now" id="now"><b></b><span></span></div><div class="win" id="win" role="status"></div></div>
+  <div class="wrap"><div id="board" role="grid" aria-label="填字格"></div><input id="ime" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="輸入漢字"></div>
+  <div class="bank"><div id="chars" role="group" aria-label="字庫，點選填入目前格子"></div></div>
+  <div class="tools">
+    <button id="check" class="p">檢查</button>
+    <button id="hint">提示一字</button>
+    <button id="showw">揭曉此題</button>
+    <button id="showall">全部答案</button>
+    <button id="clear">清空</button>
+    <button id="new">新一局</button>
+  </div>
+  <aside aria-label="提示">
+    <h2>橫</h2><ol id="across"></ol>
+    <h2>直</h2><ol id="down"></ol>
+  </aside>
+</main>
+<script src="idioms.js"></script>
+<script>
+{
+const IDIOMS=window.IDIOM_DATA.trim().split("\n").map(l=>{const[w,...q]=l.trim().split("|");return[w,q]});
+const CLUES=new Map(IDIOMS);
+const LIMIT=600,LV=["低","中","難"],MAX=12,TARGET=14,RECENT=5,KEY="cw-idiom-v3",HKEY="cw-idiom-history",NUM="零一二三四五六七八九十";
+const $=i=>document.getElementById(i);
+const rng=s=>()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+const shuffle=(a,R)=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(R()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const K=(r,c)=>r+","+c;
+
+function attempt(R,pool,lv){
+  const list=shuffle(pool.slice(),R),g=new Map(),dirs=[new Set(),new Set()],placed=[];
+  const li=list.findIndex(w=>w[0].length>4);if(li>0)list.unshift(list.splice(li,1)[0]);
+  let b={r0:0,r1:0,c0:0,c1:list[0][0].length-1};
+  const at=(r,c,d,k)=>d?[r+k,c]:[r,c+k];
+  const put=(w,r,c,d)=>{for(let k=0;k<w[0].length;k++){const[y,x]=at(r,c,d,k);g.set(K(y,x),w[0][k]);dirs[d].add(K(y,x));b.r0=Math.min(b.r0,y);b.r1=Math.max(b.r1,y);b.c0=Math.min(b.c0,x);b.c1=Math.max(b.c1,x)}placed.push({w:w[0],r,c,d})};
+  const fits=(w,r,c,d)=>{
+    const L=w.length,[br,bc]=at(r,c,d,-1),[ar,ac]=at(r,c,d,L);
+    if(g.has(K(br,bc))||g.has(K(ar,ac)))return -1;
+    let x=0;const[y0,x0]=at(r,c,d,0),[y1,x1]=at(r,c,d,L-1);
+    if(Math.max(b.r1,y1)-Math.min(b.r0,y0)>=MAX||Math.max(b.c1,x1)-Math.min(b.c0,x0)>=MAX)return -1;
+    for(let k=0;k<L;k++){
+      const[y,xx]=at(r,c,d,k),ch=g.get(K(y,xx));
+      if(ch!==undefined){if(ch!==w[k]||dirs[d].has(K(y,xx)))return -1;x++}
+      else{const n=d?[[y,xx-1],[y,xx+1]]:[[y-1,xx],[y+1,xx]];if(n.some(([p,q])=>g.has(K(p,q))))return -1}
+    }
+    return x;
+  };
+  put(list[0],0,0,0);
+  const used=new Set([list[0][0]]);
+  let cross=0;
+  for(let pass=0;pass<3&&placed.length<TARGET;pass++){
+    for(const w of list){
+      if(placed.length>=TARGET)break;
+      if([...used].some(u=>u.includes(w[0])||w[0].includes(u)))continue;
+      let best=[],bx=0;
+      for(const p of placed)for(let i=0;i<p.w.length;i++)for(let j=0;j<w[0].length;j++){
+        if(p.w[i]!==w[0][j])continue;
+        const d=1-p.d,[pr,pc]=at(p.r,p.c,p.d,i),r=d?pr-j:pr,c=d?pc:pc-j,x=fits(w[0],r,c,d);
+        if(x>bx){bx=x;best=[[r,c,d]]}else if(x===bx&&x>0)best.push([r,c,d]);
+      }
+      if(bx>0){const[r,c,d]=best[Math.floor(R()*best.length)];put(w,r,c,d);used.add(w[0]);cross+=bx}
+    }
+  }
+  const area=(b.r1-b.r0+1)*(b.c1-b.c0+1);
+  const long=Math.min(placed.filter(p=>p.w.length>4).length,3);
+  return {placed,b,score:placed.length*100+(lv?long*60:0)+cross*15-area};
+}
+
+// 記住每個成語用過哪些提示，以及最近幾局出現過的成語
+let hist={q:{},recent:[]};
+try{const h=JSON.parse(localStorage.getItem(HKEY));if(h&&h.q&&Array.isArray(h.recent))hist=h}catch(e){}
+function pickClue(w){
+  const all=CLUES.get(w).map((_,i)=>i);let used=hist.q[w]||[];
+  let free=all.filter(i=>!used.includes(i));
+  if(!free.length){used=used.slice(-3);free=all.filter(i=>!used.includes(i))}
+  const i=free[Math.floor(Math.random()*free.length)];
+  hist.q[w]=[...used,i];
+  return CLUES.get(w)[i];
+}
+function fresh(lv){
+  if(lv===undefined)lv=[0,1,2].includes(hist.lv)?hist.lv:1;
+  hist.lv=lv;
+  const seed=(Math.random()*2**31)|0,R=rng(seed),old=new Set(hist.recent.flat());
+  const pool=IDIOMS.filter(w=>!old.has(w[0])&&(lv||w[0].length===4));
+  let best=null;
+  for(let a=0;a<60;a++){const t=attempt(R,pool,lv);if(!best||t.score>best.score)best=t}
+  const{placed,b}=best;
+  const words=placed.map(p=>({w:p.w,r:p.r-b.r0,c:p.c-b.c0,d:p.d,clue:pickClue(p.w)}));
+  hist.recent=[...hist.recent,words.map(p=>p.w)].slice(-RECENT);
+  try{localStorage.setItem(HKEY,JSON.stringify(hist))}catch(e){}
+  return{v:3,lv,seed,words,fill:{},rev:[],bad:[],t:0,done:false,over:false};
+}
+function layout(s){
+  const words=s.words.map(p=>({...p,cells:[...p.w].map((_,k)=>p.d?K(p.r+k,p.c):K(p.r,p.c+k))})),sol={};
+  words.forEach(p=>p.cells.forEach((k,i)=>sol[k]=p.w[i]));
+  const pos=Object.keys(sol).map(k=>k.split(",").map(Number));
+  const starts=[...new Set(words.map(p=>K(p.r,p.c)))].sort((x,y)=>{const[a1,b1]=x.split(",").map(Number),[a2,b2]=y.split(",").map(Number);return a1-a2||b1-b2});
+  words.forEach(p=>p.n=starts.indexOf(p.cells[0])+1);
+  words.sort((x,y)=>x.d-y.d||x.n-y.n);
+  return{rows:Math.max(...pos.map(p=>p[0]))+1,cols:Math.max(...pos.map(p=>p[1]))+1,sol,words,starts,
+    chars:shuffle([...new Set(Object.values(sol))],rng(s.seed^0x5bd1e995))};
+}
+
+let st,P,sel=null,dir=0,timer=null,touch=false;
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}};
+const valid=s=>s&&s.v===3&&Array.isArray(s.words)&&s.words.length;
+function load(d){
+  if(valid(d))return d;
+  try{const s=JSON.parse(localStorage.getItem(KEY));if(valid(s))return s}catch(e){}
+  return fresh();
+}
+// 輸入法常見的異體字視為相同
+const VAR={"污":"汙","裏":"裡","飢":"饑","羨":"羡","嘆":"歎","游":"遊","幷":"並","嘗":"嚐","痒":"癢","凶":"兇","布":"佈","舍":"捨","餘":"余","台":"臺","啓":"啟","栗":"慄","衆":"眾","雞":"鷄","樑":"梁"};
+const norm=c=>VAR[c]||c,same=(a,b)=>!!a&&!!b&&norm(a)===norm(b),ok=k=>same(st.fill[k],P.sol[k]);
+const clueText=w=>w.clue+(w.w.length>4?`（${NUM[w.w.length]}字）`:"");
+
+function start(d){
+  st=load(d);P=layout(st);
+  if(st.lv===undefined)st.lv=1;
+  document.querySelectorAll(".lv button").forEach(b=>b.setAttribute("aria-pressed",+b.dataset.lv===st.lv));
+  $("tl").textContent=st.lv===2?"剩餘":"用時";
+  $("no").textContent="第 "+(st.seed%10000).toString().padStart(4,"0")+" 局";
+  const b=$("board");b.style.setProperty("--cols",P.cols);b.style.setProperty("--rows",P.rows);
+  let h="";
+  for(let r=0;r<P.rows;r++)for(let c=0;c<P.cols;c++){
+    const k=K(r,c);
+    if(P.sol[k]){const n=P.starts.indexOf(k)+1;h+=`<div class="c f" data-k="${k}" role="gridcell">${n?`<i>${n}</i>`:""}<span></span></div>`}
+    else h+=`<div class="c"></div>`;
+  }
+  b.innerHTML=h;
+  const li=w=>`<li data-n="${w.n}" data-d="${w.d}"><b>${w.n}</b><span>${clueText(w)}</span></li>`;
+  $("across").innerHTML=P.words.filter(w=>!w.d).map(li).join("");
+  $("down").innerHTML=P.words.filter(w=>w.d).map(li).join("");
+  $("chars").innerHTML=P.chars.map(ch=>`<button data-ch="${ch}">${ch}</button>`).join("")+`<button id="del">刪除</button>`;
+  sel=P.words[0].cells[0];dir=P.words[0].d;
+  render();showWin();tick();
+}
+
+const wordAt=(k,d)=>P.words.find(w=>w.d===d&&w.cells.includes(k));
+const curWord=()=>wordAt(sel,dir)||wordAt(sel,1-dir);
+
+function render(){
+  const w=curWord();if(w)dir=w.d;
+  const inW=new Set(w?w.cells:[]),bad=new Set(st.bad),rev=new Set(st.rev);
+  document.querySelectorAll("#board .f").forEach(el=>{
+    const k=el.dataset.k;el.lastChild.textContent=st.fill[k]||"";
+    el.className="c f"+(inW.has(k)?" w":"")+(k===sel?" s":"")+(bad.has(k)?" x":"")+(rev.has(k)?" r":"");
+  });
+  document.querySelectorAll("aside li").forEach(li=>{
+    const ww=P.words.find(x=>x.n==li.dataset.n&&x.d==li.dataset.d);
+    li.className=(ww===w?"on":"")+(ww.cells.every(k=>st.fill[k])&&ww!==w?" d":"");
+  });
+  const now=$("now");
+  now.firstChild.textContent=w?(w.d?"直 ":"橫 ")+w.n:"";now.lastChild.textContent=w?clueText(w):"";
+  const cnt={};Object.entries(st.fill).forEach(([k,ch])=>{if(ok(k))ch=P.sol[k];cnt[ch]=(cnt[ch]||0)+1});
+  const need={};Object.values(P.sol).forEach(ch=>need[ch]=(need[ch]||0)+1);
+  document.querySelectorAll("#chars [data-ch]").forEach(bt=>bt.classList.toggle("u",(cnt[bt.dataset.ch]||0)>=need[bt.dataset.ch]));
+  const solved=P.words.filter(x=>x.cells.every(ok)).length;
+  $("prog").textContent=solved+"/"+P.words.length;
+  showTime();
+  save();
+}
+const left=()=>Math.max(LIMIT-st.t,0);
+function showTime(){
+  const hard=st.lv===2;
+  $("time").textContent=fmt(hard?left():st.t);
+  $("time").classList.toggle("urgent",hard&&!st.done&&!st.over&&left()<=60);
+}
+const fmt=t=>Math.floor(t/60)+":"+String(t%60).padStart(2,"0");
+
+function tick(){clearInterval(timer);timer=setInterval(()=>{
+  if(st.done||st.over||document.hidden)return;
+  st.t++;showTime();
+  if(st.lv===2&&st.t>=LIMIT){st.over=true;save();render();showWin()}
+  else if(st.t%5===0)save();
+},1000)}
+
+function checkWin(){
+  if(!st.done&&!st.over&&Object.keys(P.sol).every(ok)){st.done=true;save();showWin()}
+}
+function showWin(){
+  const h=st.rev.length,solved=P.words.filter(x=>x.cells.every(ok)).length,end=st.done||st.over;
+  $("win").innerHTML=st.done?`<b>全部答對！</b>${st.lv===2?`限時內完成，剩餘 ${fmt(left())}`:`用時 ${fmt(st.t)}`}，共 ${P.words.length} 個成語${h?`，揭曉了 ${h} 格`:"，沒有用提示"}。按「新一局」再挑戰。`
+    :st.over?`<b>時間到！</b>答對 ${solved}/${P.words.length} 題。按「全部答案」看答案，或按「新一局」再挑戰。`:"";
+  $("win").className=end?"win show"+(st.over&&!st.done?" over":""):"win";$("now").style.display=end?"none":"";
+}
+function move(step){
+  const w=curWord();if(!w)return;
+  const i=w.cells.indexOf(sel)+step;
+  if(i>=0&&i<w.cells.length)sel=w.cells[i];
+}
+function nextWord(step){
+  const w=curWord(),i=P.words.indexOf(w),n=P.words[(i+step+P.words.length)%P.words.length];
+  sel=n.cells.find(k=>!st.fill[k])||n.cells[0];dir=n.d;
+}
+function setCell(k,ch){
+  if(st.done||st.over)return;
+  if(ch)st.fill[k]=ch;else delete st.fill[k];
+  st.bad=st.bad.filter(x=>x!==k);st.rev=st.rev.filter(x=>x!==k);
+}
+function typeChars(s){
+  for(const ch of s){
+    setCell(sel,ch);
+    const w=curWord(),i=w.cells.indexOf(sel);
+    if(i<w.cells.length-1)sel=w.cells[i+1];
+  }
+  render();checkWin();
+}
+// 字庫選字：填好後跳到同一題的下一個空格，不覆蓋已填的字
+function pick(ch){
+  setCell(sel,ch);
+  const w=curWord(),i=w.cells.indexOf(sel);
+  sel=w.cells.slice(i+1).find(k=>!st.fill[k])||w.cells.find(k=>!st.fill[k])||sel;
+  render();checkWin();
+}
+function erase(){
+  if(st.done||st.over)return;
+  if(!st.fill[sel])move(-1);
+  setCell(sel,"");render();
+}
+function focusIme(){if(!touch){const el=document.querySelector(`#board [data-k="${sel}"]`);const ime=$("ime");if(el){ime.style.left=el.offsetLeft+"px";ime.style.top=el.offsetTop+"px"}ime.focus({preventScroll:true})}}
+
+addEventListener("pointerdown",e=>{touch=e.pointerType==="touch"},true);
+$("board").addEventListener("click",e=>{
+  const el=e.target.closest(".f");if(!el)return;
+  const k=el.dataset.k;
+  if(k===sel){if(wordAt(k,1-dir))dir=1-dir}
+  else{sel=k;if(!wordAt(k,dir))dir=1-dir}
+  render();focusIme();
+});
+document.querySelector("aside").addEventListener("click",e=>{
+  const li=e.target.closest("li");if(!li)return;
+  const w=P.words.find(x=>x.n==li.dataset.n&&x.d==li.dataset.d);
+  sel=w.cells.find(k=>!st.fill[k])||w.cells[0];dir=w.d;render();focusIme();
+  if(innerWidth<700)$("now").scrollIntoView({block:"start",behavior:"smooth"});
+});
+$("chars").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;if(b.id==="del")erase();else pick(b.dataset.ch);if(e.detail)focusIme()});
+
+const ime=$("ime");let composing=false;
+const han=s=>(s.match(/\p{Script=Han}/gu)||[]).join("");
+ime.addEventListener("compositionstart",()=>composing=true);
+ime.addEventListener("compositionend",()=>{composing=false;const s=han(ime.value);ime.value="";if(s)typeChars(s)});
+ime.addEventListener("input",e=>{if(composing||e.isComposing)return;const s=han(ime.value);ime.value="";if(s)typeChars(s)});
+ime.addEventListener("keydown",e=>{
+  if(e.isComposing||e.keyCode===229)return;
+  const ar={ArrowLeft:[0,-1],ArrowRight:[0,1],ArrowUp:[-1,0],ArrowDown:[1,0]}[e.key];
+  if(e.key==="Backspace"||e.key==="Delete"){
+    e.preventDefault();
+    erase();
+  }else if(ar){
+    e.preventDefault();
+    const nd=ar[0]?1:0;
+    if(nd!==dir&&wordAt(sel,nd)){dir=nd}
+    else{let[r,c]=sel.split(",").map(Number);for(let i=0;i<MAX;i++){r+=ar[0];c+=ar[1];if(r<0||c<0||r>=P.rows||c>=P.cols)break;if(P.sol[K(r,c)]){sel=K(r,c);if(!wordAt(sel,dir))dir=1-dir;break}}}
+    render();focusIme();
+  }else if(e.key==="Tab"){e.preventDefault();nextWord(e.shiftKey?-1:1);render();focusIme()}
+  else if(e.key===" "){e.preventDefault();if(wordAt(sel,1-dir))dir=1-dir;render()}
+});
+
+$("check").onclick=()=>{st.bad=Object.keys(st.fill).filter(k=>!ok(k));render();
+  if(!st.bad.length&&!st.done){const n=Object.keys(P.sol).length-Object.keys(st.fill).length;$("now").lastChild.textContent=n?`暫時全對，尚有 ${n} 格未填。`:"全對！"}};
+const reveal=ks=>{if(st.done)return;ks.forEach(k=>{if(!ok(k)){st.fill[k]=P.sol[k];if(!st.rev.includes(k))st.rev.push(k)}st.bad=st.bad.filter(x=>x!==k)});render();checkWin()};
+$("hint").onclick=()=>{const w=curWord(),k=!ok(sel)?sel:w.cells.find(x=>!ok(x));if(k)reveal([k])};
+$("showw").onclick=()=>reveal(curWord().cells);
+$("showall").onclick=()=>reveal(Object.keys(P.sol));
+// 「難」的倒數不會因清空而重新開始
+$("clear").onclick=()=>{if(st.over)return;st.fill={};st.rev=[];st.bad=[];if(st.lv!==2)st.t=0;st.done=false;render();showWin()};
+$("new").onclick=()=>{st=fresh(st.lv);save();start(st)};
+document.querySelector(".lv").addEventListener("click",e=>{
+  const b=e.target.closest("button");if(!b||+b.dataset.lv===st.lv)return;
+  st=fresh(+b.dataset.lv);save();start(st);
+});
+
+window.claude?.hot?.snapshot?.(()=>st);
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??null);
+}
+</script>
+</body>
+</html>
